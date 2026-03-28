@@ -1,0 +1,25 @@
+#receiver-msg-content-box {
+
+    font-family: 'Segoe UI', Tahoma, Verdana, sans-serif;
+    font-size: small;
+    font-style: oblique;
+    font-weight: 900;
+
+
+}
+
+
+#receiver-msg-info-box {
+    font-family: Impact, 'Arial Narrow Bold', sans-serif;
+    font-size: smaller;
+    font-size: xx-small;
+
+
+
+}
+
+#message-box {
+    height: '15rem';
+    width: '30rem';
+
+}
