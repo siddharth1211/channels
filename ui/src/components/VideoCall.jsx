@@ -246,6 +246,7 @@ const videoCallHandler = async () => {
         case "accept-pre-offer":
           console.log("accept-pre-offer", payload, t, senderId, userInfo.id)
           setCalling(true)
+
          break;
         case "offer":
          console.log("videoCall===>payload", payload, t)
@@ -260,6 +261,7 @@ const videoCallHandler = async () => {
         case "answer":
           console.log(t)     
            await pc.setRemoteDescription(new RTCSessionDescription(t.sdp));
+           setShowVideo(true)
 
            break;
         case "ice-candidate":
@@ -279,6 +281,8 @@ const videoCallHandler = async () => {
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       chatSocket.current.send(JSON.stringify({ type: "answer", sdp: answer }));
+            setShowVideo(true)
+
 
 
     }
@@ -340,7 +344,7 @@ const videoCallHandler = async () => {
                             
                    videoCallHandlerB();
 
-            }, 20)
+            }, 200)
 
 
              
@@ -348,12 +352,7 @@ const videoCallHandler = async () => {
       else {
 
             console.log("CALLER", userInfo.id, senderId, receiverId)
-            setTimeout( ()=>{
-
-              videoCallHandler();
-
-
-            }, 10)
+            videoCallHandler();
 
       }
 
@@ -405,7 +404,7 @@ const videoCallHandler = async () => {
 
 
 
-  }, [props.incoming, props.caller, props.callie, senderId, receiverId, calling, props.call_accepted])
+  }, [props.incoming, props.caller, props.callie, senderId, receiverId, calling, props.call_accepted, showVideo])
 
   return (
     <div>
@@ -432,15 +431,21 @@ const videoCallHandler = async () => {
               <Col>
               <Row>
                 <Col md={5}>
-
                 <div>
-                <video ref={localRef} autoPlay playsInline style={{width:200}} type="video/mp4" />
+                {showVideo?(
+                  <div>
+                                    <video ref={localRef} autoPlay playsInline style={{width:100}} type="video/mp4" />
 
                 <video ref={localRef} autoPlay playsInline controls>
-  <source src={localRef.current} type="video/mp4" />
+  <source src={localRef} type="video/mp4" />
 
 
 </video>
+
+                  </div>  
+
+                ):[]}  
+
           544444444444444
 
                 
@@ -453,18 +458,19 @@ const videoCallHandler = async () => {
                 
                 </Col>
                 <Col md={5}>
-
+                
+                {showVideo?(
                 <div>
 
-                <video ref={remoteRef} src={remoteRef.current} autoPlay playsInline style={{width:200}} type="video/mp4" />
+                <video ref={remoteRef} src={remoteRef} autoPlay playsInline style={{width:100}} type="video/mp4" />
 
-                <video ref={remoteRef} src={remoteRef.current} autoPlay playsInline controls>
+                <video ref={remoteRef} src={remoteRef} autoPlay playsInline controls>
   <source src={remoteRef.current} type="video/mp4" />
 </video>
 
                 8888888888888888888888888
                 </div>
-
+                ):[]}
                 
                 
                 </Col>
@@ -507,11 +513,8 @@ const videoCallHandler = async () => {
 
                 <div>
 
-<video ref={remoteRef} src={remoteRef.current} autoPlay playsInline style={{width:200}} type="video/mp4" />
+<video ref={remoteRef} autoPlay playsInline style={{width:200}} type="video/mp4" />
 
-                <video autoPlay playsInline controls>
-  <source src={remoteRef.current} type="video/mp4" />
-</video>
                 2
 
                 
