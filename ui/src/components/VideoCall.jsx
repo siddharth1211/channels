@@ -16,12 +16,29 @@ const VideoCall = (props) => {
   const [isHover1, setIsHover1] = useState(false)
   const [isHover2, setIsHover2] = useState(false)
   const [showVideo, setShowVideo] = useState(false);
-  const callControllerRef = useRef(null); 
+  const [senderId, setSenderId] = useState(false)
+  const [receiverId, setReceiverId] = useState(false)
+  const chatSocket = useRef(null);
+  const localRef = useRef(null)
+  const remoteRef = useRef(null)
+  const callControllerRef = useRef(null);
+  const pcRef = useRef(null);
+
+    const iceServers = [
+   //   { urls: "stun:stun.l.google.com:19302" },
+      {urls: ["stun:stun1.l.google.com:19302", "stun:stun2.l.google.com:19302"]},
+
+      //{ urls: "turn:turn.yourserver.com:3478", username: "user", credential: "pass" }
+    ];
+
+  const pc = new RTCPeerConnection({ iceServers });
   
-  
+  pcRef.current = pc;
+
+
 
   const closeVideoHandler = () => {
-    props.ckt.onclose = () => {
+    chatSocket.current.onclose = () => {
       console.log("❌ WebSocket disconnected");
     };
     props.onHide()
@@ -29,23 +46,139 @@ const VideoCall = (props) => {
 
   }
 
-    const acceptCall = async () => {
-  
-    if (props.cc?.remoteStream) {
-    props.remotevideo.srcObject = props.cc.remoteStream;
+  const videoCallHandlerB = async () => {
+
+      await navigator.mediaDevices.getUserMedia({ audio: true, video: true })
+      .then((stream) => {
+
+          setTimeout(()=>{
+          localRef.current.srcObject = stream;
+          
+
+          stream.getTracks().forEach((track) => {
+            pc.addTrack(track, stream)
+          
+          });
+
+          pc.onicecandidate = e => {
+
+            console.log("ICE CANDIDATE B", e)
+
+
+      if ((e.candidate) && (e.candidate.candidate !== '')) {
+        chatSocket.current.send(JSON.stringify({ type:'ice-candidate', candidate:e.candidate}));
+      }
+      
+    };
+
+    pc.ontrack = e => {
+      console.log("REMOTE VIDEO", e)
+
+          pc.ontrack = (e) => (remoteRef.current.srcObject = e.streams[0]);
+
+      
+    };
+
+
+
+
+             
+
+
+          }, 40)
+
+        }).catch((error)=>{
+
+          console.log("ERROR B PARTY", error)
+
+        })
+      }        
+
+
+
+const videoCallHandler = async () => {
+
+      await navigator.mediaDevices.getUserMedia({ audio: true, video: true })
+      .then( (stream) => {
+
+          setTimeout(async ()=>{
+          localRef.current.srcObject = stream;
+          
+          console.log(localRef)
+
+          stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+
+
+     pc.ontrack = e => {
+      console.log("REMOTE VIDEO", e)
+
+           pc.ontrack = (e) => (remoteRef.current.srcObject = e.streams[0]);
+
+      
+     };
+     
+    pc.onicecandidate = (e) => {
+      if (e.candidate) {
+        chatSocket.current.send(JSON.stringify({ type: "ice-candidate", candidate: e.candidate }));
+      }
+    };
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      chatSocket.current.send(JSON.stringify({ type: "offer", sdp: pc.localDescription }));
+
+    })
+
+
+  })
+}
+
+  const sendOffer = async () => {
+
+      await navigator.mediaDevices.getUserMedia({ audio: true, video: true })
+         .then(async (stream) => {
+
+          localRef.current.srcObject = stream;
+          
+          console.log(localRef)
+
+          stream.getTracks().forEach(async (track) => await pcRef.current.addTrack(track, stream));
+
+
+         }).catch((err)=>{
+    console.log(err)
+  });
   }
 
-  props.cc.acceptCall();
+
+
+  const startCall = async () => {
+    console.log("CALLING...........")
+    await callControllerRef.current.startCall();
+
+    localRef.current.srcObject = callControllerRef.current.attachLocalMedia()
+
+
+  }
+
+  const acceptCall = async () => {
+  
+    if (callControllerRef.current?.remoteStream) {
+    remoteRef.current.srcObject = callControllerRef.current.remoteStream;
+  }
+
+  await callControllerRef.current.acceptCall();
 
 
 
 }  
 
 
+
   const callAcceptHandler = () =>{
     setAccepted(true)
 
-    props.ckt.send(
+    chatSocket.current.send(
       JSON.stringify({
         type: 'accept-pre-offer',
         payload: "this is accept pre-offer message",
@@ -57,8 +190,6 @@ const VideoCall = (props) => {
     setTimeout(()=>{
 
           props.call_accept_action();
-          acceptCall();
-
 
 
     }, 300)
@@ -66,7 +197,7 @@ const VideoCall = (props) => {
 
   const callRejectHandler = () => {
 
-      props.ckt.send(
+      chatSocket.current.send(
       JSON.stringify({
         type: 'reject-offer',
         payload: "this is reject offer message",
@@ -76,7 +207,7 @@ const VideoCall = (props) => {
     );
 
     setTimeout(()=>{
-      props.ckt.onclose = () => {
+      chatSocket.current.onclose = () => {
       console.log("❌ WebSocket disconnected");
     };
 
@@ -87,10 +218,114 @@ const VideoCall = (props) => {
 
   }
 
+  const connect_ws = async () => {
+
+  const cc = callControllerRef.current;
+
+  if (cc?.localStream) {
+    localRef.current.srcObject = cc.localStream;
+  }
+
+    chatSocket.current.onmessage = async (e) => {
+          console.log("===?", e.data)
+
+          const { type, payload, senderId } = JSON.parse(e.data);
+          setSenderId(senderId)
+          setCalling(true)
+          let t = JSON.parse(e.data)        
+
+        if (cc.current?.localStream) {
+    localRef.current.srcObject = cc.current?.localStream;
+  }
+
+    switch(type) {
+        case "pre-offer":
+          console.log("pre-offer", payload, t, senderId, userInfo.id)
+
+         break;
+        case "accept-pre-offer":
+          console.log("accept-pre-offer", payload, t, senderId, userInfo.id)
+          setCalling(true)
+         break;
+        case "offer":
+         console.log("videoCall===>payload", payload, t)
+        //  await pc.setRemoteDescription(new RTCSessionDescription(t));
+        //  const answer = await pc.createAnswer();
+        //  await pc.setLocalDescription(answer);
+        //  chatSocket.current.send(JSON.stringify({ message: { type: "answer", sdp: answer }}));
+  
+         //await cc.current?.receiveOffer(payload);
+         break;
+
+        case "answer":
+          console.log(t)     
+           await pc.setRemoteDescription(new RTCSessionDescription(t.sdp));
+
+           break;
+        case "ice-candidate":
+            //cc.current?.addIceCandidate(payload)
+            pc.addIceCandidate(t.candidate);
+
+            break;
+        
+
+
+    }
+
+    if (t.type==="offer"){
+
+      console.log("videoCall===>payload", payload, t, pc.signalingState)
+      await pc.setRemoteDescription(new RTCSessionDescription(t.sdp));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      chatSocket.current.send(JSON.stringify({ type: "answer", sdp: answer }));
+
+
+    }
+
+    else if (t.type==="answer"){
+      console.log("videoCall===>payload, answer", payload, t)
+
+      await pc.setRemoteDescription(new RTCSessionDescription(t.sdp));
+
+    }
+    
+    else if (t.type==="ice-candidate"){
+
+      pc.addIceCandidate(t.candidate);
+
+
+    }
+
+
+
+    }
+
+
+  }
+
 
   useEffect(()=> {
 
-    console.log("===>", props, )
+    console.log("===>", props, localRef, remoteRef, props.localvideo, props.remotevideo )
+
+    if (!props.room_name || !userInfo?.access) return;
+    
+        const wsUrl = `ws://127.0.0.1:8001/ws/videoCall/${props.room_name}/?token=${userInfo.access}`;
+    
+        if ((!callControllerRef.current) && (props.room_name))  {
+            
+        const wsUrl = `ws://127.0.0.1:8001/ws/videoCall/${props.room_name}/?token=${userInfo.access}`;
+
+        chatSocket.current = new WebSocket(wsUrl);
+
+    
+   
+        callControllerRef.current = new CallController(chatSocket.current);
+    
+          
+        }
+    
 
     if (props.incoming==="true"){
         console.log("call received !", userInfo.id, props.localvideo, props.remotevideo)
@@ -98,13 +333,79 @@ const VideoCall = (props) => {
 
     }
 
-    if (props.cc?.localStream) {
-    props.localvideo.srcObject = props.cc.localStream;
+    if (props.call_accepted==="accepted"){
+      if (props.caller &&  props.callie) {
+              console.log("RECEIVER", userInfo.id, senderId, receiverId)
+            setTimeout( ()=>{
+                            
+                   videoCallHandlerB();
+
+            }, 20)
+
+
+             
+      }
+      else {
+
+            console.log("CALLER", userInfo.id, senderId, receiverId)
+            setTimeout( ()=>{
+
+              videoCallHandler();
+
+
+            }, 10)
+
+      }
+
+      //acceptCall();
+
+    }
+    else {
+      console.log("HELLO")
+
+
+
+      //startCall();
+
+    }
+
+    if (callControllerRef.current?.localStream) {
+    localRef.srcObject = callControllerRef.current.localStream;
+  }
+
+  connect_ws();
+
+
+  if (remoteRef.current) {
+
+    if (remoteRef.current.textTracks && remoteRef.current.textTracks.length > 0) {
+        const track = remoteRef.current.textTracks[0];
+        track.mode = "showing"; // example: show subtitles
+      }
+
+
+
+    console.log("VIDEO REMOTE FEED", remoteRef)
+  }
+
+    if (localRef.current) {
+
+    console.log("LOCAL VIDEO FEED", localRef)
+
+    if (localRef.current.textTracks && localRef.current.textTracks.length > 0) {
+        const track = localRef.current.textTracks[0];
+        track.mode = "showing"; // example: show subtitles
+      }
+
   }
 
 
 
-  }, [props.incoming, props.caller, props.callie, props.localvideo, props.remotevideo])
+
+
+
+
+  }, [props.incoming, props.caller, props.callie, senderId, receiverId, calling, props.call_accepted])
 
   return (
     <div>
@@ -124,14 +425,79 @@ const VideoCall = (props) => {
           <div>
             <h2>CALL ACCEPTED!!!</h2>
               <div>
-            <Row>
+            {(props.caller &&  props.callie)?(
+              <div>
+                CALLIE!!!!{userInfo.id}
+                            <Row>
               <Col>
               <Row>
                 <Col md={5}>
 
                 <div>
-                <video ref={props.localvideo} autoPlay playsInline style={{width:200}} />
+                <video ref={localRef} autoPlay playsInline style={{width:200}} type="video/mp4" />
+
+                <video ref={localRef} autoPlay playsInline controls>
+  <source src={localRef.current} type="video/mp4" />
+
+
+</video>
+          544444444444444
+
                 
+                
+
+               </div>
+
+
+                
+                
+                </Col>
+                <Col md={5}>
+
+                <div>
+
+                <video ref={remoteRef} src={remoteRef.current} autoPlay playsInline style={{width:200}} type="video/mp4" />
+
+                <video ref={remoteRef} src={remoteRef.current} autoPlay playsInline controls>
+  <source src={remoteRef.current} type="video/mp4" />
+</video>
+
+                8888888888888888888888888
+                </div>
+
+                
+                
+                </Col>
+
+
+              </Row>
+              
+              
+              </Col>
+            </Row>
+
+              </div>  
+
+            ):(
+              <div>
+                CALLER!!!!!!!!!!!!!!!{userInfo.id}
+
+
+                            <Row>
+              <Col>
+              <Row>
+                <Col md={5}>
+
+                <div>
+
+                <video ref={localRef} src={localRef.current} autoPlay playsInline style={{width:200}} />
+
+                <video ref={localRef} autoPlay playsInline controls>
+  <source src={localRef.current} type="video/mp4" />
+</video>
+                
+                   1
+               
                 </div>
 
                 
@@ -141,7 +507,13 @@ const VideoCall = (props) => {
 
                 <div>
 
-                <video ref={props.remotevideo} autoPlay playsInline style={{width:200}} />
+<video ref={remoteRef} src={remoteRef.current} autoPlay playsInline style={{width:200}} type="video/mp4" />
+
+                <video autoPlay playsInline controls>
+  <source src={remoteRef.current} type="video/mp4" />
+</video>
+                2
+
                 
                 </div>
 
@@ -155,6 +527,10 @@ const VideoCall = (props) => {
               
               </Col>
             </Row>
+
+               </div> 
+            )}    
+
 
               </div>  
 

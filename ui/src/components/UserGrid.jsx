@@ -30,7 +30,7 @@ const UserGrid = () => {
 
     const interval = setInterval(() => {
       dispatch(fetchActiveUsersAction());
-    }, 30000);
+    }, 90000);
 
     return () => clearInterval(interval);
   }, [activeUsers, dispatch]);

@@ -10,6 +10,7 @@ const ChatPopup = (props) => {
   const scrollRef = useRef(null);
 
   const [message, setMessage] = useState("");
+  const [flag, setFlag] = useState(false)
   const [isHoverButton1, setIsHoverButton1] = useState(false)
   const [isHoverButton2, setIsHoverButton2] = useState(false)
   const [initiateVideoCall, setInitiateVideoCall] = useState(false)
@@ -46,7 +47,7 @@ const ChatPopup = (props) => {
     console.log("CALLING...........")
     await callControllerRef.current.startCall();
 
-    localRef.current = callControllerRef.current.attachLocalMedia()
+    localRef.current.srcObject = callControllerRef.current.attachLocalMedia()
 
 
   }
@@ -111,7 +112,6 @@ const ChatPopup = (props) => {
             setInComing(true)
             setCaller(data.senderId)
             setCallie(data.receiverId)
-            startCall()
             
           }, 50)
         }
@@ -202,6 +202,7 @@ const ChatPopup = (props) => {
   const videoCallHandler = () => {
     console.log("VIDEO CALL===>")
     setInitiateVideoCall(true)
+    setFlag(true)
     chatSocket.current.send(
       JSON.stringify({
         type: 'pre-offer',
@@ -211,8 +212,6 @@ const ChatPopup = (props) => {
       })
 
     );
-
-
 
   }
 
@@ -334,12 +333,16 @@ const ChatPopup = (props) => {
         </Form>
       </Modal.Footer>
       <div>
-        <VideoCall show={initiateVideoCall} caller={caller?caller:null} callie={callie?callie:null} 
+
+      <div>
+
+       <VideoCall show={initiateVideoCall} caller={caller?caller:null} callie={callie?callie:null} 
         ckt={chatSocket.current} 
         onHide={()=>{
           setInitiateVideoCall(false)
           setCaller("")
           setCallie("")
+          setFlag(false)
           setAccepted(false)
         }} 
         incoming={inComing?"true":"false"}
@@ -348,11 +351,14 @@ const ChatPopup = (props) => {
         call_accept_action={()=>{
           setAccepted(true)
         }}
-        localvideo={localRef.current}
-        remotevideo={remoteRef.current}
-        cc={callControllerRef.current}
+        room_name={props.room_name}
+        cc={initiateVideoCall?callControllerRef:null}
 
          />
+      </div>
+
+       
+       
       </div>
 
  
