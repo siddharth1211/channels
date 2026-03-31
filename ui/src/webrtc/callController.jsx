@@ -146,7 +146,7 @@ export default class CallController {
   async acceptCall() {
     try {
     await this.attachLocalMedia();
-    console.log("ANSWER CREATED MACHINE 1 and SET LOCAL DESCRIPTION")
+    console.log("ANSWER CREATED MACHINE 1 and SET LOCAL DESCRIPTION", this.pc.signalingState)
     const answer = await this.pc.createAnswer();
     await this.pc.setLocalDescription(answer);
     this.flushCandidates();

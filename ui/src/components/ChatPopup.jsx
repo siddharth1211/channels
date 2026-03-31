@@ -3,7 +3,7 @@ import { Row, Col, Modal, Container, Button, Form } from 'react-bootstrap';
 import CallController from '../webrtc/callController';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchMessageListAction } from '../redux';
-import VideoCall from './VideoCall';
+import VideoCall from './VideoCallBak';
 import './ChatPopup.css';
 
 const ChatPopup = (props) => {
@@ -182,7 +182,7 @@ const ChatPopup = (props) => {
     return () => {
       chatSocket.current?.close();
     };
-  }, [props.room_name, userInfo?.access, dispatch, message, initiateVideoCall, caller, callie, accepted, localRef, remoteRef]);
+  }, [props.room_name, userInfo?.access, dispatch, message, initiateVideoCall, caller, callie, accepted]);
 
   // ====================== SEND MESSAGE ======================
   const messageHandler = (e) => {
