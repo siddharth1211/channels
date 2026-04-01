@@ -3,7 +3,7 @@ import { Row, Col, Modal, Container, Button, Form } from 'react-bootstrap';
 import CallController from '../webrtc/callController';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchMessageListAction } from '../redux';
-import VideoCall from './VideoCallBak';
+import VideoCall from './VideoCall';
 import './ChatPopup.css';
 
 const ChatPopup = (props) => {

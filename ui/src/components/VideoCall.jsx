@@ -42,6 +42,8 @@ const VideoCall = (props) => {
       console.log("❌ WebSocket disconnected");
     };
     props.onHide()
+    pc?.close();
+
 
 
   }
@@ -156,7 +158,7 @@ const videoCallHandler = async () => {
     console.log("CALLING...........")
     await callControllerRef.current.startCall();
 
-    localRef.current = callControllerRef.current.attachLocalMedia()
+    localRef.current.srcObject = callControllerRef.current.attachLocalMedia()
 
 
   }
@@ -164,7 +166,7 @@ const videoCallHandler = async () => {
   const acceptCall = async () => {
   
     if (callControllerRef.current?.remoteStream) {
-    remoteRef.current = callControllerRef.current.remoteStream;
+    remoteRef.current.srcObject = callControllerRef.current.remoteStream;
   }
 
   await callControllerRef.current.acceptCall();
@@ -234,6 +236,10 @@ const videoCallHandler = async () => {
           setCalling(true)
           let t = JSON.parse(e.data)        
 
+        if (cc.current?.localStream) {
+    localRef.current.srcObject = cc.current?.localStream;
+  }
+
     switch(type) {
         case "pre-offer":
           console.log("pre-offer", payload, t, senderId, userInfo.id)
@@ -246,7 +252,6 @@ const videoCallHandler = async () => {
          break;
         case "offer":
          console.log("videoCall===>payload", payload, t)
-         await cc.receiveOffer(payload);
         //  await pc.setRemoteDescription(new RTCSessionDescription(t));
         //  const answer = await pc.createAnswer();
         //  await pc.setLocalDescription(answer);
@@ -256,16 +261,14 @@ const videoCallHandler = async () => {
          break;
 
         case "answer":
-          console.log(t)
-          await cc.receiveAnswer(payload);
-   
+          console.log(t)     
           // await pc.setRemoteDescription(new RTCSessionDescription(t.sdp));
-          setShowVideo(true)
+          // setShowVideo(true)
 
            break;
         case "ice-candidate":
-          console.log(payload)
-          cc.current?.addIceCandidate(payload)
+            console.log(t)     
+            //cc.current?.addIceCandidate(payload)
             //pc.addIceCandidate(t.candidate);
 
             break;
@@ -274,36 +277,32 @@ const videoCallHandler = async () => {
 
     }
 
-    // if (t.type==="offer"){
+    if (t.type==="offer"){
 
-    //   console.log("videoCall===>payload", payload, t, pc.signalingState)
-    //   // await pc.setRemoteDescription(new RTCSessionDescription(t.sdp));
-    //   // const answer = await pc.createAnswer();
-    //   // await pc.setLocalDescription(answer);
-    //   // chatSocket.current.send(JSON.stringify({ type: "answer", sdp: answer }));
-    //       await cc.receiveOffer(payload);
-
-    //       setShowVideo(true)
+      console.log("videoCall===>payload", payload, t, pc.signalingState)
+      await pc.setRemoteDescription(new RTCSessionDescription(t.sdp));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      chatSocket.current.send(JSON.stringify({ type: "answer", sdp: answer }));
+            setShowVideo(true)
 
 
 
-    // }
+    }
 
-    // else if (t.type==="answer"){
-    //   console.log("videoCall===>payload, answer", payload, t)
+    else if (t.type==="answer"){
+      console.log("videoCall===>payload, answer", payload, t)
 
-    //   await cc.receiveAnswer(payload);
+      await pc.setRemoteDescription(new RTCSessionDescription(t.sdp));
 
-
-    // }
+    }
     
-    // else if (t.type==="ice-candidate"){
+    else if (t.type==="ice-candidate"){
 
-    //   cc.current?.addIceCandidate(payload)
+      pc.addIceCandidate(t.candidate);
 
 
-
-    // }
+    }
 
 
 
@@ -346,9 +345,9 @@ const videoCallHandler = async () => {
               console.log("RECEIVER", userInfo.id, senderId, receiverId)
             setTimeout( ()=>{
                             
-                   acceptCall();
+                   videoCallHandlerB();
 
-            }, 30)
+            }, 200)
 
 
              
@@ -356,7 +355,7 @@ const videoCallHandler = async () => {
       else {
 
             console.log("CALLER", userInfo.id, senderId, receiverId)
-            startCall();
+            videoCallHandler();
 
       }
 
@@ -441,7 +440,7 @@ const videoCallHandler = async () => {
                                     <video ref={localRef} autoPlay playsInline style={{width:100}} type="video/mp4" />
 
                 <video ref={localRef} autoPlay playsInline controls>
-  <source src={localRef.current} type="video/mp4" />
+  <source src={localRef} type="video/mp4" />
 
 
 </video>
@@ -450,7 +449,7 @@ const videoCallHandler = async () => {
 
                 ):[]}  
 
-          544444444444444
+          <h2>CALLER</h2>
 
                 
                 
@@ -466,13 +465,13 @@ const videoCallHandler = async () => {
                 {showVideo?(
                 <div>
 
-                <video ref={remoteRef} src={remoteRef.current} autoPlay playsInline style={{width:100}} type="video/mp4" />
+                <video ref={remoteRef} src={remoteRef} autoPlay playsInline style={{width:100}} type="video/mp4" />
 
                 <video ref={remoteRef} src={remoteRef} autoPlay playsInline controls>
-  <source src={remoteRef} type="video/mp4" />
+  <source src={remoteRef.current} type="video/mp4" />
 </video>
 
-                8888888888888888888888888
+                <h2>RECEIVER</h2>
                 </div>
                 ):[]}
                 
@@ -500,9 +499,9 @@ const videoCallHandler = async () => {
 
                 <div>
 
-                <video ref={localRef} src={localRef.current} autoPlay playsInline style={{width:200}} />
+                <video ref={localRef} src={localRef} autoPlay playsInline style={{width:100}} />
 
-                <video ref={localRef} src={localRef.current} autoPlay playsInline controls>
+                <video ref={localRef} autoPlay playsInline controls>
   <source src={localRef} type="video/mp4" />
 </video>
                 
@@ -517,7 +516,13 @@ const videoCallHandler = async () => {
 
                 <div>
 
-<video ref={remoteRef} src={localRef.current} autoPlay playsInline style={{width:200}} type="video/mp4" />
+                <video ref={remoteRef} src={remoteRef} autoPlay playsInline style={{width:100}} type="video/mp4" />
+
+                <video ref={remoteRef} src={remoteRef} autoPlay playsInline controls>
+  <source src={remoteRef.current} type="video/mp4" />
+</video>
+
+
 
                 2
 
