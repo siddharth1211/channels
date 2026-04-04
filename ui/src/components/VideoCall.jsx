@@ -311,6 +311,48 @@ const videoCallHandler = async () => {
 
   }
 
+  const startScreenShare = async () => {
+    try {
+      // Capture screen
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: true
+      });
+
+      // Show local preview
+      localRef.current.srcObject = stream;
+
+      // Create peer connection
+
+      // Add tracks to peer connection
+      stream.getTracks().forEach(track => pc.addTrack(track, stream));
+
+      // Handle remote stream
+      pc.ontrack = event => {
+        remoteRef.current.srcObject = event.streams[0];
+      };
+
+      // Create offer
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      // Normally you'd send `offer` to signaling server here
+      console.log("Offer SDP:", offer.sdp);
+
+     
+    pc.onicecandidate = (e) => {
+      if (e.candidate) {
+        chatSocket.current.send(JSON.stringify({ type: "ice-candidate", candidate: e.candidate }));
+      }
+    };
+
+
+
+    } catch (err) {
+      console.error("Error sharing screen:", err);
+    }
+  };
+
 
   useEffect(()=> {
 
@@ -691,7 +733,7 @@ const videoCallHandler = async () => {
                     <Row className='text-left justify-content flex-col'>
                         <Col md={1}>
 
-                                <Button >
+                                <Button onClick={startScreenShare} >
                                 <i className='fas fa-laptop' ></i>
                                 </Button>
 
